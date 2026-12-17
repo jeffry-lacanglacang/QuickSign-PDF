@@ -848,6 +848,59 @@
       color: #f8fafc;
       font-variant-numeric: tabular-nums;
     }
+
+    .lp-font-row {
+      padding: 6px 10px 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .lp-font-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #cbd5e1;
+    }
+
+    .lp-font-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding-left: 26px;
+      flex-wrap: wrap;
+    }
+
+    .lp-font-btn {
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 5px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+    }
+
+    .lp-font-btn:hover {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: rgba(96, 165, 250, 0.5);
+      color: #f8fafc;
+    }
+
+    .lp-font-btn.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
   </style>
 </head>
 <body>
@@ -1024,6 +1077,20 @@
           <button id="lpSizeDec" type="button" class="lp-size-btn" aria-label="Decrease size">−</button>
           <span id="lpSizeVal" class="lp-size-val">16</span>
           <button id="lpSizeInc" type="button" class="lp-size-btn" aria-label="Increase size">+</button>
+        </div>
+      </div>
+      <div id="lpFontDivider" class="lp-menu-divider"></div>
+      <div id="lpFontSection" class="lp-font-row">
+        <div class="lp-font-header">
+          <i data-lucide="type" class="w-4 h-4 text-violet-400"></i>
+          <span>Font Style</span>
+        </div>
+        <div class="lp-font-controls">
+          <button type="button" class="lp-font-btn" data-ctx-font="sans" style="font-family: 'Inter', sans-serif;">Sans</button>
+          <button type="button" class="lp-font-btn" data-ctx-font="arial" style="font-family: Arial, Helvetica, sans-serif;">Arial</button>
+          <button type="button" class="lp-font-btn" data-ctx-font="mono" style="font-family: 'Courier New', monospace;">Mono</button>
+          <button id="lpBoldBtn" type="button" class="lp-font-btn" title="Bold">B</button>
+          <button id="lpItalicBtn" type="button" class="lp-font-btn italic" style="font-family: Georgia, serif;" title="Italic">I</button>
         </div>
       </div>
       <div id="lpColorDivider" class="lp-menu-divider"></div>
@@ -1788,17 +1855,21 @@
         if (el) el.classList.add('selected');
 
         const canEdit = anno.type === 'text' || !!anno.stampKind;
+        const isText = anno.type === 'text';
         document.getElementById('lpEditBtn').classList.toggle('hidden', !canEdit);
         document.getElementById('lpEditDivider').classList.toggle('hidden', !canEdit);
         document.getElementById('lpSizeSection').classList.toggle('hidden', !canEdit);
         document.getElementById('lpSizeDivider').classList.toggle('hidden', !canEdit);
+        document.getElementById('lpFontSection').classList.toggle('hidden', !isText);
+        document.getElementById('lpFontDivider').classList.toggle('hidden', !isText);
         document.getElementById('lpColorSection').classList.toggle('hidden', !canEdit);
         document.getElementById('lpColorDivider').classList.toggle('hidden', !canEdit);
 
         if (canEdit) {
           const valEl = document.getElementById('lpSizeVal');
-          if (anno.type === 'text') {
+          if (isText) {
             valEl.textContent = Math.round(anno.fontSize || state.defaultFontSize || 16);
+            syncCtxFontControls(anno);
           } else if (anno.stampKind) {
             const stampSz = Math.round(anno.fontSize || Math.max(8, Math.min(72, anno.h * 500)));
             valEl.textContent = stampSz;
@@ -1961,6 +2032,53 @@
       document.getElementById('lpSizeInc').addEventListener('click', (e) => {
         e.stopPropagation();
         adjustContextAnnoSize(2);
+      });
+
+      // Inline Font Style controls inside right-click context menu (text annotations only)
+      function syncCtxFontControls(anno) {
+        const fam = anno.fontFamily || 'sans';
+        document.querySelectorAll('[data-ctx-font]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.ctxFont === fam);
+        });
+        document.getElementById('lpBoldBtn').classList.toggle('active', !!anno.bold);
+        document.getElementById('lpItalicBtn').classList.toggle('active', !!anno.italic);
+      }
+
+      document.querySelectorAll('[data-ctx-font]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!lpTarget || lpTarget.anno.type !== 'text') return;
+          const { anno } = lpTarget;
+          anno.fontFamily = btn.dataset.ctxFont;
+          state.defaultFontFamily = anno.fontFamily;
+          syncCtxFontControls(anno);
+          pushHistory();
+          refreshAnnotationsOnly();
+          haptic(6);
+        });
+      });
+
+      document.getElementById('lpBoldBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!lpTarget || lpTarget.anno.type !== 'text') return;
+        const { anno } = lpTarget;
+        anno.bold = !anno.bold;
+        syncCtxFontControls(anno);
+        pushHistory();
+        refreshAnnotationsOnly();
+        haptic(6);
+      });
+
+      document.getElementById('lpItalicBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!lpTarget || lpTarget.anno.type !== 'text') return;
+        const { anno } = lpTarget;
+        anno.italic = !anno.italic;
+        state.defaultTextItalic = anno.italic;
+        syncCtxFontControls(anno);
+        pushHistory();
+        refreshAnnotationsOnly();
+        haptic(6);
       });
 
       document.getElementById('lpDeleteBtn').addEventListener('click', () => {
