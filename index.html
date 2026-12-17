@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>TouchPDF — Android PDF Editor & Signer</title>
+  <title>QuickSign PDF — Android PDF Editor & Signer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Dancing+Script:wght@600;700&family=Inter:wght@400;500;600;700&family=Pacifico&display=swap" rel="stylesheet" />
@@ -484,31 +484,54 @@
       margin: 0 auto 12px auto;
     }
 
+    #signSheet.open {
+      align-items: center;
+      padding: 16px;
+    }
+
+    #signSheet .sheet-panel {
+      max-width: 720px;
+      width: 100%;
+      border-radius: 22px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      padding: 16px 18px 18px 18px;
+      max-height: 90dvh;
+      transform: scale(0.96);
+    }
+
+    #signSheet.open .sheet-panel {
+      transform: scale(1);
+    }
+
+    #signSheet .sheet-handle {
+      display: none;
+    }
+
     .sig-pad-wrap {
       background: #ffffff;
-      border-radius: 14px;
+      border-radius: 16px;
       border: 2px dashed #cbd5e1;
       position: relative;
-      height: 190px;
+      height: clamp(260px, 44dvh, 360px);
       overflow: hidden;
       touch-action: none;
     }
 
     .sig-pad-baseline {
       position: absolute;
-      left: 24px;
-      right: 24px;
-      bottom: 44px;
+      left: 28px;
+      right: 28px;
+      bottom: 64px;
       border-bottom: 1.5px solid #cbd5e1;
       pointer-events: none;
     }
 
     .sig-pad-x {
       position: absolute;
-      left: 10px;
-      bottom: 36px;
+      left: 12px;
+      bottom: 54px;
       color: #94a3b8;
-      font-size: 14px;
+      font-size: 16px;
       font-weight: 700;
       pointer-events: none;
     }
@@ -678,10 +701,10 @@
       <button id="btnOpenFile" class="icon-btn bg-slate-800/80 hover:bg-slate-700 text-slate-100" title="Open PDF" aria-label="Open PDF">
         <i data-lucide="folder-open" class="w-5 h-5"></i>
       </button>
-      <input id="fileInput" type="file" accept="application/pdf" class="hidden" />
+      <input id="fileInput" type="file" accept="application/pdf,.pdf" class="hidden" />
 
       <div class="flex-1 min-w-0 px-1">
-        <div id="docTitle" class="text-sm font-semibold text-white truncate">TouchPDF</div>
+        <div id="docTitle" class="text-sm font-semibold text-white truncate">QuickSign PDF</div>
         <div id="docMeta" class="text-[11px] text-slate-400 truncate">No document open</div>
       </div>
 
@@ -1228,18 +1251,45 @@
         return await doc.save();
       }
 
-      async function loadPdfBytes(uint8, title = 'Document.pdf') {
+      async function openPdfWithFallback(uint8) {
+        const opts = {
+          data: uint8.slice(),
+          useSystemFonts: true,
+          isEvalSupported: false,
+        };
         try {
+          return await pdfjsLib.getDocument(opts).promise;
+        } catch (workerErr) {
+          // Android WebView / file:// / sandboxed iframes can block external Web Workers
+          console.warn('Retrying PDF.js without Web Worker:', workerErr);
+          return await pdfjsLib.getDocument({
+            data: uint8.slice(),
+            disableWorker: true,
+            useSystemFonts: true,
+            isEvalSupported: false,
+          }).promise;
+        }
+      }
+
+      async function loadPdfBytes(uint8, title = 'Document.pdf') {
+        const prevInner = loadingBanner.innerHTML;
+        try {
+          if (!uint8 || uint8.length === 0) {
+            throw new Error('The selected file is empty.');
+          }
+          loadingBanner.innerHTML = `<div class="w-8 h-8 border-blue-500 border-t-transparent rounded-full animate-spin" style="border-width: 3px;"></div><p class="text-sm font-medium">Opening PDF…</p>`;
           loadingBanner.classList.remove('hidden'); loadingBanner.classList.add('flex');
           pagesStack.classList.add('hidden');
           state.fileName = title;
           if (!window.pdfjsLib) {
-            throw new Error('PDF engine is still loading or unavailable offline.');
+            throw new Error('PDF engine is unavailable. Check your connection and reload.');
           }
-          state.pdfBytes = uint8;
-          // Clone for pdf.js so worker transfer doesn't detach state.pdfBytes
-          const copy = uint8.slice();
-          state.pdfDoc = await pdfjsLib.getDocument({ data: copy }).promise;
+          // Preserve original bytes safely before PDF.js reads them
+          const safeBytes = uint8.slice();
+          const docProxy = await openPdfWithFallback(safeBytes);
+
+          state.pdfBytes = safeBytes;
+          state.pdfDoc = docProxy;
           state.pages = [];
           for (let i = 1; i <= state.pdfDoc.numPages; i++) {
             const page = await state.pdfDoc.getPage(i);
@@ -1257,23 +1307,35 @@
           state.currentPageIdx = 0;
           state.selectedAnno = null;
           state.zoom = 1;
+          lastLayoutSignature = '';
           computeFitScale();
           state.history = [];
           state.historyIdx = -1;
           pushHistory();
 
           loadingBanner.classList.add('hidden'); loadingBanner.classList.remove('flex');
+          loadingBanner.innerHTML = prevInner;
           pagesStack.classList.remove('hidden');
           document.getElementById('fabAddDoc').classList.add('hidden');
           document.getElementById('floatingNav').classList.remove('hidden');
           document.getElementById('btnExport').disabled = false;
           docTitleEl.textContent = state.fileName;
-          await renderAllPages();
+          await renderAllPages(true);
           updateMetaAndNav();
+          return true;
         } catch (err) {
-          console.error(err);
-          loadingBanner.innerHTML = `<div class="text-center px-6"><p class="text-rose-400 font-semibold mb-1">Could not open PDF</p><p class="text-xs text-slate-400">${escapeHtml(err.message || 'Invalid PDF file')}</p></div>`;
+          console.error('PDF load error:', err);
+          if (state.pages.length > 0) {
+            loadingBanner.classList.add('hidden'); loadingBanner.classList.remove('flex');
+            pagesStack.classList.remove('hidden');
+          } else {
+            document.getElementById('fabAddDoc').classList.remove('hidden');
+            loadingBanner.innerHTML = `<div class="text-center px-6"><p class="text-rose-400 font-semibold mb-1">Could not open PDF</p><p class="text-xs text-slate-400 mb-3">${escapeHtml(err.message || 'Invalid or unsupported PDF file')}</p><button id="btnRetryOpenPdf" type="button" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold">Choose Another PDF</button></div>`;
+            const retryBtn = document.getElementById('btnRetryOpenPdf');
+            if (retryBtn) retryBtn.addEventListener('click', triggerOpenFile);
+          }
           toast('Failed to load PDF', 'alert-circle');
+          return false;
         }
       }
 
@@ -2432,13 +2494,31 @@
       };
       document.getElementById('btnOpenFile').addEventListener('click', triggerOpenFile);
       document.getElementById('fabAddDoc').addEventListener('click', triggerOpenFile);
+      function readFileAsUint8Array(file) {
+        if (typeof file.arrayBuffer === 'function') {
+          return file.arrayBuffer().then((buf) => new Uint8Array(buf));
+        }
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(new Uint8Array(reader.result));
+          reader.onerror = () => reject(reader.error || new Error('Could not read file'));
+          reader.readAsArrayBuffer(file);
+        });
+      }
+
       document.getElementById('fileInput').addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        const buf = await file.arrayBuffer();
-        await loadPdfBytes(new Uint8Array(buf), file.name);
-        toast(`Opened ${file.name}`, 'file-text');
-        e.target.value = '';
+        try {
+          const bytes = await readFileAsUint8Array(file);
+          const ok = await loadPdfBytes(bytes, file.name || 'Document.pdf');
+          if (ok) toast(`Opened ${file.name}`, 'file-text');
+        } catch (err) {
+          console.error('File read error:', err);
+          toast('Could not read selected file', 'alert-circle');
+        } finally {
+          e.target.value = '';
+        }
       });
 
       // ---------------- SIGNATURE STUDIO ----------------
