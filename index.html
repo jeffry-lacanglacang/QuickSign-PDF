@@ -91,6 +91,34 @@
       display: none;
     }
 
+    /* Desktop-only horizontal scrollbar when zoomed in beyond viewport width */
+    @media (hover: hover) and (pointer: fine) {
+      .viewport.has-hscroll {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(96, 165, 250, 0.72) rgba(15, 23, 42, 0.65);
+      }
+
+      .viewport.has-hscroll::-webkit-scrollbar {
+        display: block;
+        width: 0;
+        height: 10px;
+      }
+
+      .viewport.has-hscroll::-webkit-scrollbar-track {
+        background: rgba(15, 23, 42, 0.65);
+      }
+
+      .viewport.has-hscroll::-webkit-scrollbar-thumb {
+        background: rgba(96, 165, 250, 0.72);
+        border-radius: 999px;
+        border: 2px solid rgba(15, 23, 42, 0.65);
+      }
+
+      .viewport.has-hscroll::-webkit-scrollbar-thumb:hover {
+        background: #3b82f6;
+      }
+    }
+
     /* Fast right-edge vertical document scrubber (Android PDF style) */
     .scroll-rail {
       position: fixed;
@@ -1182,7 +1210,6 @@
         fileName: 'Sample_Service_Agreement.pdf',
         pdfBytes: null, // original Uint8Array
         pdfDoc: null,   // pdf.js proxy
-        // Each page entry maps to either an original 1-based pdf page index or null (blank page)
         pages: [],      // [{ id, srcPageIndex: number|null, widthPt, heightPt, rotation: 0|90|180|270, strokes: [], annotations: [] }]
         currentPageIdx: 0,
         zoom: 1,
@@ -2498,13 +2525,16 @@
         }, 120);
       }, { passive: false });
 
-      // Right-edge fast vertical scroll scrubber
+      // Right-edge fast vertical scroll scrubber + desktop horizontal scrollbar toggle
       const scrollRailTrack = document.getElementById('scrollRailTrack');
       const scrollThumb = document.getElementById('scrollThumb');
       const scrollTooltip = document.getElementById('scrollTooltip');
       let isScrubbing = false;
 
       function syncScrollThumb() {
+        const hasHScroll = viewport.scrollWidth - viewport.clientWidth > 4;
+        viewport.classList.toggle('has-hscroll', hasHScroll);
+
         const maxScroll = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
         const railEl = document.getElementById('scrollRail');
         if (maxScroll <= 16) {
