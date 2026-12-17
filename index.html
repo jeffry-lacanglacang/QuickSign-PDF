@@ -217,7 +217,6 @@
       border-radius: 999px;
       pointer-events: none;
       z-index: 5;
-      
     }
 
     .pdf-canvas {
@@ -639,12 +638,12 @@
       display: none;
     }
 
-    /* Long-press vertical stacked context menu */
+    /* Windows-style Stacked Context Menu (Desktop Right-Click & Mobile Long-Press) */
     .lp-menu-backdrop {
       position: fixed;
       inset: 0;
       z-index: 90;
-      background: rgba(2, 6, 23, 0.42);
+      background: transparent;
       display: none;
     }
 
@@ -654,47 +653,118 @@
 
     .lp-menu {
       position: fixed;
-      min-width: 168px;
-      background: #1e293b;
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      border-radius: 16px;
-      padding: 6px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      min-width: 224px;
+      background: rgba(30, 41, 59, 0.98);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 8px;
+      padding: 4px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 1px;
       z-index: 95;
       transform-origin: top left;
-      animation: lpPop 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: lpPop 0.11s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @keyframes lpPop {
-      from { opacity: 0; transform: scale(0.92); }
+      from { opacity: 0; transform: scale(0.95); }
       to { opacity: 1; transform: scale(1); }
     }
 
     .lp-menu-btn {
       width: 100%;
-      min-height: 46px;
-      padding: 0 14px;
-      border-radius: 11px;
+      min-height: 34px;
+      padding: 0 10px;
+      border-radius: 5px;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 12px;
-      font-size: 14px;
-      font-weight: 600;
-      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 500;
+      color: #f1f5f9;
       text-align: left;
-      transition: background 0.12s ease;
+      background: transparent;
+      transition: background 0.08s ease;
+      cursor: pointer;
     }
 
-    .lp-menu-btn:active,
-    .lp-menu-btn:hover {
-      background: rgba(148, 163, 184, 0.16);
+    .lp-menu-btn:hover,
+    .lp-menu-btn:focus-visible {
+      background: rgba(59, 130, 246, 0.22);
+      outline: none;
+    }
+
+    .lp-menu-btn:active {
+      background: rgba(59, 130, 246, 0.34);
+    }
+
+    .lp-menu-btn .lp-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .lp-menu-btn .lp-shortcut {
+      font-size: 11px;
+      color: #94a3b8;
+      font-weight: 400;
+      margin-left: 16px;
     }
 
     .lp-menu-btn.danger {
       color: #fb7185;
+    }
+
+    .lp-menu-btn.danger:hover,
+    .lp-menu-btn.danger:focus-visible {
+      background: rgba(244, 63, 94, 0.18);
+    }
+
+    .lp-menu-divider {
+      height: 1px;
+      background: rgba(148, 163, 184, 0.18);
+      margin: 4px 6px;
+    }
+
+    .lp-color-row {
+      padding: 6px 10px 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .lp-color-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #cbd5e1;
+    }
+
+    .lp-color-swatches {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-left: 26px;
+    }
+
+    .lp-swatch {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.1s ease;
+    }
+
+    .lp-swatch:hover {
+      transform: scale(1.16);
+      border-color: #ffffff;
     }
   </style>
 </head>
@@ -838,20 +908,51 @@
   <!-- Toast Host -->
   <div id="toastHost" class="toast-host"></div>
 
-  <!-- Long-Press Context Menu (vertical stack) -->
+  <!-- Windows-Style Stacked Context Menu (Desktop Right-Click & Mobile Long-Press) -->
   <div id="lpMenuBackdrop" class="lp-menu-backdrop" role="dialog" aria-modal="true" aria-label="Item Actions">
-    <div id="lpMenu" class="lp-menu">
-      <button id="lpEditBtn" class="lp-menu-btn" type="button">
-        <i data-lucide="pencil" class="w-4 h-4 text-blue-400"></i>
-        <span>Edit</span>
+    <div id="lpMenu" class="lp-menu" role="menu">
+      <button id="lpEditBtn" class="lp-menu-btn" type="button" role="menuitem">
+        <span class="lp-left">
+          <i data-lucide="pencil" class="w-4 h-4 text-blue-400"></i>
+          <span>Edit</span>
+        </span>
       </button>
-      <button id="lpCopyBtn" class="lp-menu-btn" type="button">
-        <i data-lucide="copy" class="w-4 h-4 text-slate-300"></i>
-        <span>Copy</span>
+      <div id="lpEditDivider" class="lp-menu-divider"></div>
+      <button id="lpCopyBtn" class="lp-menu-btn" type="button" role="menuitem">
+        <span class="lp-left">
+          <i data-lucide="copy" class="w-4 h-4 text-slate-300"></i>
+          <span>Copy</span>
+        </span>
+        <span class="lp-shortcut">Ctrl+C</span>
       </button>
-      <button id="lpDeleteBtn" class="lp-menu-btn danger" type="button">
-        <i data-lucide="trash-2" class="w-4 h-4 text-rose-400"></i>
-        <span>Delete</span>
+      <button id="lpDuplicateBtn" class="lp-menu-btn" type="button" role="menuitem">
+        <span class="lp-left">
+          <i data-lucide="copy-plus" class="w-4 h-4 text-emerald-400"></i>
+          <span>Duplicate</span>
+        </span>
+        <span class="lp-shortcut">Ctrl+D</span>
+      </button>
+      <div id="lpColorDivider" class="lp-menu-divider"></div>
+      <div id="lpColorSection" class="lp-color-row">
+        <div class="lp-color-header">
+          <i data-lucide="palette" class="w-4 h-4 text-amber-400"></i>
+          <span>Color</span>
+        </div>
+        <div class="lp-color-swatches">
+          <button type="button" class="lp-swatch" data-ctx-color="#0f172a" style="background:#0f172a" title="Black"></button>
+          <button type="button" class="lp-swatch" data-ctx-color="#1d4ed8" style="background:#1d4ed8" title="Blue"></button>
+          <button type="button" class="lp-swatch" data-ctx-color="#dc2626" style="background:#dc2626" title="Red"></button>
+          <button type="button" class="lp-swatch" data-ctx-color="#059669" style="background:#059669" title="Green"></button>
+          <button type="button" class="lp-swatch" data-ctx-color="#d97706" style="background:#d97706" title="Amber"></button>
+        </div>
+      </div>
+      <div class="lp-menu-divider"></div>
+      <button id="lpDeleteBtn" class="lp-menu-btn danger" type="button" role="menuitem">
+        <span class="lp-left">
+          <i data-lucide="trash-2" class="w-4 h-4 text-rose-400"></i>
+          <span>Delete</span>
+        </span>
+        <span class="lp-shortcut">Del</span>
       </button>
     </div>
   </div>
@@ -1093,6 +1194,7 @@
         activeStamp: 'check',
         markColor: '#059669',
         selectedAnno: null, // { pageId, annoId }
+        clipboardAnno: null, // internal copy clipboard
         pendingSigDataUrl: null,
         savedSigs: [],
         defaultFontSize: 16,
@@ -1264,7 +1366,6 @@
         try {
           return await pdfjsLib.getDocument(opts).promise;
         } catch (workerErr) {
-          // Android WebView / file:// / sandboxed iframes can block external Web Workers
           console.warn('Retrying PDF.js without Web Worker:', workerErr);
           return await pdfjsLib.getDocument({
             data: uint8.slice(),
@@ -1288,7 +1389,6 @@
           if (!window.pdfjsLib) {
             throw new Error('PDF engine is unavailable. Check your connection and reload.');
           }
-          // Preserve original bytes safely before PDF.js reads them
           const safeBytes = uint8.slice();
           const docProxy = await openPdfWithFallback(safeBytes);
 
@@ -1383,7 +1483,6 @@
 
       async function renderAllPages(forceFull = false) {
         const nextSig = getLayoutSignature();
-        // Fast path: if only annotations/strokes changed, patch layers in place with zero blink
         if (!forceFull && nextSig === lastLayoutSignature && pagesStack.children.length === state.pages.length) {
           if (refreshAnnotationsOnly()) {
             updateMetaAndNav();
@@ -1400,7 +1499,6 @@
 
         try {
           const frag = document.createDocumentFragment();
-          // Adaptive DPR & max dimension cap so multi-page PDFs never exhaust Android GPU texture memory (black last page)
           const pageCount = Math.max(1, state.pages.length);
           const baseDpr = Math.min(window.devicePixelRatio || 1, state.zoom > 1.8 ? 1.5 : 2.0);
           const dpr = pageCount >= 10 ? Math.min(baseDpr, 1.0) : pageCount >= 5 ? Math.min(baseDpr, 1.25) : baseDpr;
@@ -1436,7 +1534,6 @@
             pdfCanvas.height = canvasH;
             card.appendChild(pdfCanvas);
 
-            // Keep ink overlay at safe 1x CSS size (cuts GPU memory usage in half per page)
             const inkScale = Math.min(1, 1600 / Math.max(width, height, 1));
             const inkCanvas = document.createElement('canvas');
             inkCanvas.className = 'ink-canvas' + (state.tool === 'draw' ? ' interactive' : '');
@@ -1452,7 +1549,6 @@
             annoLayer.dataset.pageId = p.id;
             card.appendChild(annoLayer);
 
-            // Use opaque white backing store (alpha: false) so page can never turn black/transparent
             const ctx = pdfCanvas.getContext('2d', { alpha: false }) || pdfCanvas.getContext('2d');
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
@@ -1491,9 +1587,7 @@
             frag.appendChild(card);
           }
 
-          // Free old GPU canvas backing stores before releasing DOM nodes
           const oldCanvases = Array.from(pagesStack.querySelectorAll('canvas'));
-          // Atomic DOM swap: replaces old frame with fully-rendered new frame in one paint
           pagesStack.replaceChildren(frag);
           oldCanvases.forEach((c) => { c.width = 0; c.height = 0; });
           lastLayoutSignature = nextSig;
@@ -1564,11 +1658,9 @@
             div.style.fontFamily = getCssFontFamily(a.fontFamily);
             div.style.fontWeight = a.bold ? '700' : '500';
             div.style.fontStyle = a.italic ? 'italic' : 'normal';
-            div.style.fontSize = `${Math.max(10, (a.fontSize || 16) * (pageW / 612))}px`;
+            div.style.fontSize = `${Math.max(8, (a.fontSize || 16) * (pageW / 612))}px`;
             el.appendChild(div);
           }
-
-
 
           // Resize handle
           const handle = document.createElement('div');
@@ -1589,7 +1681,7 @@
         document.querySelectorAll('.snap-guide-v.show').forEach((g) => g.classList.remove('show'));
       }
 
-      // Long-press stacked context menu controller
+      // Windows-style stacked context menu controller (Right-Click + Mobile Long-Press)
       const lpMenuBackdrop = document.getElementById('lpMenuBackdrop');
       const lpMenu = document.getElementById('lpMenu');
       let lpTarget = null; // { pageObj, anno }
@@ -1601,15 +1693,21 @@
         const el = document.querySelector(`.anno-item[data-anno-id="${anno.id}"]`);
         if (el) el.classList.add('selected');
 
-        // Show Edit for text and customizable mark assets; hide only if raw uploaded/drawn signature image without edit params
         const canEdit = anno.type === 'text' || !!anno.stampKind;
         document.getElementById('lpEditBtn').classList.toggle('hidden', !canEdit);
+        document.getElementById('lpEditDivider').classList.toggle('hidden', !canEdit);
+        document.getElementById('lpColorSection').classList.toggle('hidden', !canEdit);
+        document.getElementById('lpColorDivider').classList.toggle('hidden', !canEdit);
 
         lpMenuBackdrop.classList.add('open');
-        const mw = 180;
-        const mh = canEdit ? 156 : 108;
-        const left = Math.max(12, Math.min(window.innerWidth - mw - 12, clientX - mw / 2));
-        const top = Math.max(12, Math.min(window.innerHeight - mh - 12, clientY - 12));
+        // Measure actual menu dimensions after rendering for accurate viewport clamping
+        lpMenu.style.left = '0px';
+        lpMenu.style.top = '0px';
+        const rect = lpMenu.getBoundingClientRect();
+        const mw = rect.width || 224;
+        const mh = rect.height || 240;
+        const left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX));
+        const top = Math.max(8, Math.min(window.innerHeight - mh - 8, clientY));
         lpMenu.style.left = `${left}px`;
         lpMenu.style.top = `${top}px`;
         if (window.lucide) lucide.createIcons();
@@ -1623,6 +1721,10 @@
 
       lpMenuBackdrop.addEventListener('click', (e) => {
         if (e.target === lpMenuBackdrop) closeLongPressMenu();
+      });
+      lpMenuBackdrop.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        closeLongPressMenu();
       });
 
       document.getElementById('lpEditBtn').addEventListener('click', () => {
@@ -1642,7 +1744,6 @@
             fontFamily: anno.fontFamily || 'sans',
           });
         } else if (anno.stampKind) {
-          // Switch to Mark tool and re-apply current/new color right onto this mark via quick color toggle
           const palette = ['#059669', '#dc2626', '#1d4ed8', '#0f172a', '#d97706'];
           const curIdx = palette.indexOf((anno.stampColor || '').toLowerCase());
           const nextColor = curIdx >= 0 ? palette[(curIdx + 1) % palette.length] : state.markColor;
@@ -1657,18 +1758,52 @@
 
       document.getElementById('lpCopyBtn').addEventListener('click', () => {
         if (!lpTarget) return;
+        const { anno } = lpTarget;
+        closeLongPressMenu();
+        state.clipboardAnno = JSON.parse(JSON.stringify(anno));
+        toast('Copied to clipboard', 'copy');
+        haptic(12);
+      });
+
+      document.getElementById('lpDuplicateBtn').addEventListener('click', () => {
+        if (!lpTarget) return;
         const { pageObj, anno } = lpTarget;
         closeLongPressMenu();
         const clone = JSON.parse(JSON.stringify(anno));
         clone.id = uid();
-        clone.x = Math.min(0.85, anno.x + 0.04);
-        clone.y = Math.min(0.88, anno.y + 0.04);
+        clone.x = Math.min(1 - clone.w, anno.x + 0.035);
+        clone.y = Math.min(1 - clone.h, anno.y + 0.035);
         pageObj.annotations.push(clone);
         state.selectedAnno = { pageId: pageObj.id, annoId: clone.id };
         pushHistory();
         renderAllPages();
-        toast('Copied item', 'copy');
+        toast('Duplicated item', 'copy-plus');
         haptic(12);
+      });
+
+      // Inline color swatch clicks inside right-click context menu
+      document.querySelectorAll('.lp-swatch').forEach((sw) => {
+        sw.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!lpTarget) return;
+          const color = sw.dataset.ctxColor;
+          const { anno } = lpTarget;
+          if (anno.type === 'text') {
+            anno.color = color;
+            pushHistory();
+            renderAllPages();
+            toast('Text color updated', 'palette');
+          } else if (anno.stampKind) {
+            anno.stampColor = color;
+            anno.dataUrl = makeStampDataUrl(anno.stampKind, color).url;
+            setMarkColor(color);
+            pushHistory();
+            renderAllPages();
+            toast('Mark color updated', 'palette');
+          }
+          closeLongPressMenu();
+          haptic(10);
+        });
       });
 
       document.getElementById('lpDeleteBtn').addEventListener('click', () => {
@@ -1698,9 +1833,13 @@
           }
         };
 
+        // Desktop right-click opens Windows-style stacked context menu at cursor
         el.addEventListener('contextmenu', (e) => {
           e.preventDefault();
           e.stopPropagation();
+          cancelLp();
+          dragging = false;
+          openLongPressMenu(pageObj, anno, e.clientX, e.clientY);
         });
 
         el.addEventListener('click', (e) => {
@@ -1720,6 +1859,7 @@
         });
 
         el.addEventListener('pointerdown', (e) => {
+          if (e.button === 2) return; // handled by contextmenu
           if (e.target.closest('.resize-handle')) return;
           if (state.tool === 'draw') return;
           lpTriggered = false;
@@ -1727,16 +1867,18 @@
           startY = e.clientY;
           moved = false;
 
-          // Schedule 450ms long-press popup menu for text & mark assets
-          cancelLp();
-          const px = e.clientX;
-          const py = e.clientY;
-          lpTimer = setTimeout(() => {
-            lpTimer = null;
-            lpTriggered = true;
-            dragging = false;
-            openLongPressMenu(pageObj, anno, px, py);
-          }, 450);
+          // Schedule 450ms long-press popup menu for mobile touch
+          if (e.pointerType === 'touch') {
+            cancelLp();
+            const px = e.clientX;
+            const py = e.clientY;
+            lpTimer = setTimeout(() => {
+              lpTimer = null;
+              lpTriggered = true;
+              dragging = false;
+              openLongPressMenu(pageObj, anno, px, py);
+            }, 450);
+          }
 
           wasAlreadySelected = !!(
             state.selectedAnno &&
@@ -1797,7 +1939,6 @@
           let nx = origX + dx / rect.width;
           let ny = origY + dy / rect.height;
 
-          // Center-page snap guide
           const snapGuide = layer.parentElement.querySelector('.snap-guide-v');
           const center = nx + anno.w / 2;
           if (Math.abs(center - 0.5) < 0.018) {
@@ -1813,7 +1954,7 @@
           el.style.top = `${anno.y * 100}%`;
         });
 
-        const endDrag = (e) => {
+        const endDrag = () => {
           cancelLp();
           if (!dragging) return;
           dragging = false;
@@ -1823,7 +1964,6 @@
           if (moved && (Math.abs(anno.x - origX) > 0.002 || Math.abs(anno.y - origY) > 0.002)) {
             pushHistory();
           } else if (!moved && wasAlreadySelected && anno.type === 'text') {
-            // Tapping an already-selected text box opens it directly for re-editing
             openTextSheet({
               mode: 'edit',
               pageId: pageObj.id,
@@ -1842,6 +1982,7 @@
         el.addEventListener('pointercancel', endDrag);
       }
 
+      // Updated resize handler allowing markers, images & text to resize down to 8px
       function attachResizeHandler(handle, el, pageObj, anno, layer) {
         let resizing = false;
         let startX = 0, startY = 0, origW = 0, origH = 0, aspect = 1;
@@ -1855,7 +1996,7 @@
           startY = e.clientY;
           origW = anno.w;
           origH = anno.h;
-          aspect = origW / Math.max(0.01, origH);
+          aspect = origW / Math.max(0.005, origH);
           haptic(8);
         });
 
@@ -1863,20 +2004,24 @@
           if (!resizing) return;
           e.preventDefault();
           const rect = layer.getBoundingClientRect();
+          const minWFrac = 8 / Math.max(1, rect.width);
+          const minHFrac = 8 / Math.max(1, rect.height);
           const dw = (e.clientX - startX) / rect.width;
           const dh = (e.clientY - startY) / rect.height;
+
           if (anno.type === 'image') {
-            let nw = Math.max(0.06, Math.min(1 - anno.x, origW + dw));
+            const minAspectW = Math.max(minWFrac, minHFrac * aspect);
+            let nw = Math.max(minAspectW, Math.min(1 - anno.x, origW + dw));
             let nh = nw / aspect;
             if (anno.y + nh > 1) {
               nh = 1 - anno.y;
               nw = nh * aspect;
             }
-            anno.w = nw;
-            anno.h = nh;
+            anno.w = Math.max(minWFrac, nw);
+            anno.h = Math.max(minHFrac, nh);
           } else {
-            anno.w = Math.max(0.08, Math.min(1 - anno.x, origW + dw));
-            anno.h = Math.max(0.035, Math.min(1 - anno.y, origH + dh));
+            anno.w = Math.max(minWFrac, Math.min(1 - anno.x, origW + dw));
+            anno.h = Math.max(minHFrac, Math.min(1 - anno.y, origH + dh));
           }
           el.style.width = `${anno.w * 100}%`;
           el.style.height = `${anno.h * 100}%`;
@@ -1981,7 +2126,6 @@
             return;
           }
 
-          // Deselect in select mode
           clearSelection();
         });
       }
@@ -2039,7 +2183,6 @@
           ctx.fillText(state.initialsValue || 'JD', 90, 52);
           return { url: c.toDataURL('image/png'), w: 0.13, h: 0.055 };
         }
-        // Approved stamp
         c.width = 380; c.height = 110;
         ctx.strokeStyle = color;
         ctx.lineWidth = 8;
@@ -2082,7 +2225,6 @@
         const prevTool = state.tool;
         state.tool = tool;
         if (tool !== 'select') clearSelection();
-        // Ensure long-press menu closes cleanly on tool switch
         if (typeof closeLongPressMenu === 'function') closeLongPressMenu();
         haptic(8);
         document.querySelectorAll('.dock-btn[data-tool]').forEach((btn) => {
@@ -2100,7 +2242,7 @@
         });
 
         if (showToast) {
-          if (tool === 'select' && prevTool !== 'select') toast('Select mode — tap an item to edit or move', 'mouse-pointer-2');
+          if (tool === 'select' && prevTool !== 'select') toast('Select mode — tap or right-click an item', 'mouse-pointer-2');
           if (tool === 'text') toast('Tap anywhere on a page to add text', 'type');
           if (tool === 'draw') toast('Draw or highlight directly on pages', 'pen-tool');
           if (tool === 'stamp') toast('Tap page to place selected mark', 'stamp');
@@ -2175,7 +2317,7 @@
         });
       });
 
-      // Silky-smooth GPU-eased zoom transition with atomic crisp PDF swap (no snap-back)
+      // Silky-smooth GPU-eased zoom transition up to 300% (3.0)
       let zoomAnimToken = 0;
 
       async function setZoomLevel(nextZoom, animated = true) {
@@ -2192,7 +2334,6 @@
 
         document.getElementById('btnZoomFit').textContent = `${Math.round(clamped * 100)}%`;
 
-        // Calculate focal center relative to pagesStack so GPU scale zooms straight around viewport center
         const vpRect = viewport.getBoundingClientRect();
         const stackRect = pagesStack.getBoundingClientRect();
         const focalX = (vpRect.left + vpRect.width / 2) - stackRect.left;
@@ -2202,7 +2343,6 @@
 
         let animPromise = Promise.resolve();
         if (animated && state.pages.length > 0) {
-          zoomAnimToken++;
           pagesStack.style.transition = 'none';
           pagesStack.style.willChange = 'transform';
           pagesStack.style.transformOrigin = '0 0';
@@ -2215,7 +2355,6 @@
           animPromise = new Promise((r) => setTimeout(r, 185));
         }
 
-        // Wait for smooth GPU scale animation, then render off-DOM and swap atomically in one frame
         await animPromise;
         if (token !== zoomAnimToken) return;
 
@@ -2233,14 +2372,14 @@
         syncScrollThumb();
       }
 
-      // True Focal-Point Pinch-to-Zoom + Simultaneous 2-Finger Pan
+      // True Focal-Point Pinch-to-Zoom (up to 300%) + Simultaneous 2-Finger Pan
       let isPinching = false;
       let pinchStartDist = 0;
       let pinchStartZoom = 1;
       let lastPinchZoom = 1;
       let pinchStartMidX = 0;
       let pinchStartMidY = 0;
-      let pinchContentX = 0; // focal point in pagesStack local coords at pinch start
+      let pinchContentX = 0;
       let pinchContentY = 0;
       let pinchTargetScrollLeft = 0;
       let pinchTargetScrollTop = 0;
@@ -2268,7 +2407,6 @@
           pinchStartMidX = (t1.clientX + t2.clientX) / 2 - vpRect.left;
           pinchStartMidY = (t1.clientY + t2.clientY) / 2 - vpRect.top;
 
-          // Exact coordinate on the PDF stack directly under the midpoint of both fingers
           pinchContentX = (t1.clientX + t2.clientX) / 2 - stackRect.left;
           pinchContentY = (t1.clientY + t2.clientY) / 2 - stackRect.top;
           pinchTargetScrollLeft = viewport.scrollLeft;
@@ -2287,13 +2425,11 @@
         const curMidX = (t1.clientX + t2.clientX) / 2 - vpRect.left;
         const curMidY = (t1.clientY + t2.clientY) / 2 - vpRect.top;
 
-        // Smooth clamping with slight rubber-band feel
         const rawZoom = pinchStartZoom * (dist / pinchStartDist);
         const target = Math.max(0.5, Math.min(3.0, rawZoom));
         const ratio = target / pinchStartZoom;
         lastPinchZoom = target;
 
-        // Keep exact focal point locked under current finger midpoint
         const tx = (curMidX - pinchStartMidX) - pinchContentX * (ratio - 1);
         const ty = (curMidY - pinchStartMidY) - pinchContentY * (ratio - 1);
 
@@ -2319,7 +2455,6 @@
           const targetSL = pinchTargetScrollLeft;
           const targetST = pinchTargetScrollTop;
 
-          // Keep scaled GPU frame visible while off-DOM crisp PDF renders, then swap atomically
           state.zoom = finalZoom;
           await renderAllPages();
           pagesStack.style.transition = 'none';
@@ -2333,7 +2468,7 @@
       viewport.addEventListener('touchend', finishPinch, { passive: true });
       viewport.addEventListener('touchcancel', finishPinch, { passive: true });
 
-      // Smooth Ctrl/Pinch wheel zoom support on tablets & desktop trackpads
+      // Smooth Ctrl/Pinch wheel zoom support up to 300%
       let wheelZoomTimer = null;
       let pendingWheelZoom = null;
       viewport.addEventListener('wheel', (e) => {
@@ -2342,7 +2477,6 @@
         const factor = e.deltaY > 0 ? 0.92 : 1.08;
         pendingWheelZoom = Math.max(0.5, Math.min(3.0, (pendingWheelZoom ?? state.zoom) * factor));
         const ratio = pendingWheelZoom / state.zoom;
-        const vpRect = viewport.getBoundingClientRect();
         const stackRect = pagesStack.getBoundingClientRect();
         const fx = e.clientX - stackRect.left;
         const fy = e.clientY - stackRect.top;
@@ -2788,7 +2922,7 @@
 
       document.getElementById('txtSizeDec').addEventListener('click', () => {
         if (!state.textEditCtx) return;
-        const nextSize = Math.max(10, (state.textEditCtx.size || state.defaultFontSize) - 2);
+        const nextSize = Math.max(8, (state.textEditCtx.size || state.defaultFontSize) - 2);
         state.textEditCtx.size = nextSize;
         state.defaultFontSize = nextSize;
         document.getElementById('txtSizeLabel').textContent = nextSize;
@@ -3080,7 +3214,6 @@
 
             const { width: pw, height: ph } = outPage.getSize();
 
-            // Render strokes to transparent PNG overlay so highlights & curves match exactly
             if (p.strokes.length > 0) {
               const sc = document.createElement('canvas');
               sc.width = Math.round(pw * 2);
@@ -3091,7 +3224,6 @@
               outPage.drawImage(img, { x: 0, y: 0, width: pw, height: ph });
             }
 
-            // Place annotations
             for (const a of p.annotations) {
               const ax = a.x * pw;
               const aw = a.w * pw;
@@ -3221,7 +3353,6 @@
         const blob = await exportPdf();
         if (!blob) return;
 
-        // 1. Write directly into user-chosen folder if available
         if (state.saveDirHandle) {
           try {
             const fileHandle = await state.saveDirHandle.getFileHandle(fileName, { create: true });
@@ -3237,7 +3368,6 @@
           }
         }
 
-        // 2. Otherwise open native Save As dialog to pick any folder
         if (typeof window.showSaveFilePicker === 'function') {
           try {
             const handle = await window.showSaveFilePicker({
@@ -3257,7 +3387,6 @@
           }
         }
 
-        // 3. Fallback standard download
         triggerBlobDownload(blob, fileName);
         saveSheet.classList.remove('open');
         toast(`Downloaded ${fileName}`, 'check-circle-2');
@@ -3296,20 +3425,48 @@
 
       document.getElementById('btnExport').addEventListener('click', openSaveSheet);
 
-      // Keyboard Delete/Backspace shortcut for selected annotation
+      // Keyboard shortcuts: Escape (close menu), Delete/Backspace, Ctrl+C, Ctrl+D
       window.addEventListener('keydown', (e) => {
-        if (!state.selectedAnno) return;
+        if (e.key === 'Escape' && lpMenuBackdrop.classList.contains('open')) {
+          closeLongPressMenu();
+          return;
+        }
         const tag = (e.target.tagName || '').toLowerCase();
         if (tag === 'input' || tag === 'textarea') return;
+        if (!state.selectedAnno) return;
+
+        const pageObj = state.pages.find((p) => p.id === state.selectedAnno.pageId);
+        if (!pageObj) return;
+        const anno = pageObj.annotations.find((a) => a.id === state.selectedAnno.annoId);
+        if (!anno) return;
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+          e.preventDefault();
+          state.clipboardAnno = JSON.parse(JSON.stringify(anno));
+          toast('Copied to clipboard', 'copy');
+          return;
+        }
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+          e.preventDefault();
+          const clone = JSON.parse(JSON.stringify(anno));
+          clone.id = uid();
+          clone.x = Math.min(1 - clone.w, anno.x + 0.035);
+          clone.y = Math.min(1 - clone.h, anno.y + 0.035);
+          pageObj.annotations.push(clone);
+          state.selectedAnno = { pageId: pageObj.id, annoId: clone.id };
+          pushHistory();
+          renderAllPages();
+          toast('Duplicated item', 'copy-plus');
+          return;
+        }
+
         if (e.key === 'Delete' || e.key === 'Backspace') {
-          const pageObj = state.pages.find((p) => p.id === state.selectedAnno.pageId);
-          if (pageObj) {
-            pageObj.annotations = pageObj.annotations.filter((a) => a.id !== state.selectedAnno.annoId);
-            state.selectedAnno = null;
-            pushHistory();
-            renderAllPages();
-            toast('Removed item', 'trash-2');
-          }
+          pageObj.annotations = pageObj.annotations.filter((a) => a.id !== anno.id);
+          state.selectedAnno = null;
+          pushHistory();
+          renderAllPages();
+          toast('Removed item', 'trash-2');
         }
       });
 
@@ -3393,7 +3550,6 @@
             y += 30;
           }
 
-          // Signature boxes
           ctx.fillStyle = '#f5f7fb';
           ctx.strokeStyle = '#bfd0e6';
           ctx.lineWidth = 1;
