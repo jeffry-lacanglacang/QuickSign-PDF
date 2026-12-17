@@ -794,6 +794,60 @@
       transform: scale(1.16);
       border-color: #ffffff;
     }
+
+    .lp-size-row {
+      padding: 5px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .lp-size-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #cbd5e1;
+    }
+
+    .lp-size-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .lp-size-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #f1f5f9;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.1s ease, border-color 0.1s ease;
+    }
+
+    .lp-size-btn:hover {
+      background: rgba(59, 130, 246, 0.28);
+      border-color: rgba(96, 165, 250, 0.55);
+    }
+
+    .lp-size-val {
+      min-width: 26px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: #f8fafc;
+      font-variant-numeric: tabular-nums;
+    }
   </style>
 </head>
 <body>
@@ -960,6 +1014,18 @@
         </span>
         <span class="lp-shortcut">Ctrl+D</span>
       </button>
+      <div id="lpSizeDivider" class="lp-menu-divider"></div>
+      <div id="lpSizeSection" class="lp-size-row">
+        <div class="lp-size-header">
+          <i data-lucide="type" class="w-4 h-4 text-sky-400"></i>
+          <span>Size</span>
+        </div>
+        <div class="lp-size-controls">
+          <button id="lpSizeDec" type="button" class="lp-size-btn" aria-label="Decrease size">−</button>
+          <span id="lpSizeVal" class="lp-size-val">16</span>
+          <button id="lpSizeInc" type="button" class="lp-size-btn" aria-label="Increase size">+</button>
+        </div>
+      </div>
       <div id="lpColorDivider" class="lp-menu-divider"></div>
       <div id="lpColorSection" class="lp-color-row">
         <div class="lp-color-header">
@@ -1220,6 +1286,7 @@
         inkWidth: 3,
         activeStamp: 'check',
         markColor: '#059669',
+        lastMarkSizes: {}, // { [stampKind]: { w, h, fontSize } } — remembers last used size per marker kind
         selectedAnno: null, // { pageId, annoId }
         clipboardAnno: null, // internal copy clipboard
         pendingSigDataUrl: null,
@@ -1723,8 +1790,20 @@
         const canEdit = anno.type === 'text' || !!anno.stampKind;
         document.getElementById('lpEditBtn').classList.toggle('hidden', !canEdit);
         document.getElementById('lpEditDivider').classList.toggle('hidden', !canEdit);
+        document.getElementById('lpSizeSection').classList.toggle('hidden', !canEdit);
+        document.getElementById('lpSizeDivider').classList.toggle('hidden', !canEdit);
         document.getElementById('lpColorSection').classList.toggle('hidden', !canEdit);
         document.getElementById('lpColorDivider').classList.toggle('hidden', !canEdit);
+
+        if (canEdit) {
+          const valEl = document.getElementById('lpSizeVal');
+          if (anno.type === 'text') {
+            valEl.textContent = Math.round(anno.fontSize || state.defaultFontSize || 16);
+          } else if (anno.stampKind) {
+            const stampSz = Math.round(anno.fontSize || Math.max(8, Math.min(72, anno.h * 500)));
+            valEl.textContent = stampSz;
+          }
+        }
 
         lpMenuBackdrop.classList.add('open');
         // Measure actual menu dimensions after rendering for accurate viewport clamping
@@ -1831,6 +1910,57 @@
           closeLongPressMenu();
           haptic(10);
         });
+      });
+
+      // Inline Font Size / Size stepper inside right-click context menu (text & markers)
+      function adjustContextAnnoSize(delta) {
+        if (!lpTarget) return;
+        const { pageObj, anno } = lpTarget;
+        const valEl = document.getElementById('lpSizeVal');
+
+        if (anno.type === 'text') {
+          const curSize = Math.round(anno.fontSize || state.defaultFontSize || 16);
+          const nextSize = Math.max(8, Math.min(72, curSize + delta));
+          if (nextSize === curSize) return;
+          anno.fontSize = nextSize;
+          state.defaultFontSize = nextSize;
+          valEl.textContent = nextSize;
+          pushHistory();
+          refreshAnnotationsOnly();
+          haptic(6);
+          return;
+        }
+
+        if (anno.stampKind) {
+          const curSize = Math.round(anno.fontSize || Math.max(8, Math.min(72, anno.h * 500)));
+          const nextSize = Math.max(8, Math.min(72, curSize + delta));
+          if (nextSize === curSize) return;
+          const scale = nextSize / Math.max(1, curSize);
+          const card = document.querySelector(`.page-card[data-page-id="${pageObj.id}"]`);
+          const minWFrac = card ? 8 / Math.max(1, card.clientWidth) : 0.015;
+          const minHFrac = card ? 8 / Math.max(1, card.clientHeight) : 0.015;
+          const cx = anno.x + anno.w / 2;
+          const cy = anno.y + anno.h / 2;
+          anno.w = Math.max(minWFrac, Math.min(1, anno.w * scale));
+          anno.h = Math.max(minHFrac, Math.min(1, anno.h * scale));
+          anno.x = Math.max(0, Math.min(1 - anno.w, cx - anno.w / 2));
+          anno.y = Math.max(0, Math.min(1 - anno.h, cy - anno.h / 2));
+          anno.fontSize = nextSize;
+          state.lastMarkSizes[anno.stampKind] = { w: anno.w, h: anno.h, fontSize: nextSize };
+          valEl.textContent = nextSize;
+          pushHistory();
+          refreshAnnotationsOnly();
+          haptic(6);
+        }
+      }
+
+      document.getElementById('lpSizeDec').addEventListener('click', (e) => {
+        e.stopPropagation();
+        adjustContextAnnoSize(-2);
+      });
+      document.getElementById('lpSizeInc').addEventListener('click', (e) => {
+        e.stopPropagation();
+        adjustContextAnnoSize(2);
       });
 
       document.getElementById('lpDeleteBtn').addEventListener('click', () => {
@@ -2057,6 +2187,11 @@
         const endResize = () => {
           if (!resizing) return;
           resizing = false;
+          if (anno.stampKind) {
+            const estFontSize = Math.max(8, Math.min(72, Math.round(anno.h * 500)));
+            anno.fontSize = estFontSize;
+            state.lastMarkSizes[anno.stampKind] = { w: anno.w, h: anno.h, fontSize: estFontSize };
+          }
           pushHistory();
         };
         handle.addEventListener('pointerup', endResize);
@@ -2223,13 +2358,18 @@
       }
 
       function placeStamp(pageObj, kind, nx, ny) {
-        const { url, w, h } = makeStampDataUrl(kind, state.markColor);
+        const base = makeStampDataUrl(kind, state.markColor);
+        const saved = state.lastMarkSizes[kind];
+        const w = saved ? saved.w : base.w;
+        const h = saved ? saved.h : base.h;
+        const fontSize = saved ? saved.fontSize : Math.max(8, Math.min(72, Math.round(h * 500)));
         const anno = {
           id: uid(),
           type: 'image',
           stampKind: kind,
           stampColor: state.markColor,
-          dataUrl: url,
+          fontSize,
+          dataUrl: base.url,
           x: Math.max(0, Math.min(1 - w, nx - w / 2)),
           y: Math.max(0, Math.min(1 - h, ny - h / 2)),
           w,
