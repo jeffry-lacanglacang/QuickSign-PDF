@@ -1396,9 +1396,11 @@
 
         try {
           const frag = document.createDocumentFragment();
-          // Adaptive DPR cap prevents Android GPU texture overflow when deeply zoomed in
-          const dpr = Math.min(window.devicePixelRatio || 1, state.zoom > 1.8 ? 1.5 : 2.0);
-          const MAX_TEX_DIM = 4096;
+          // Adaptive DPR & max dimension cap so multi-page PDFs never exhaust Android GPU texture memory (black last page)
+          const pageCount = Math.max(1, state.pages.length);
+          const baseDpr = Math.min(window.devicePixelRatio || 1, state.zoom > 1.8 ? 1.5 : 2.0);
+          const dpr = pageCount >= 10 ? Math.min(baseDpr, 1.0) : pageCount >= 5 ? Math.min(baseDpr, 1.25) : baseDpr;
+          const MAX_TEX_DIM = pageCount >= 6 ? 1800 : 2560;
 
           for (let idx = 0; idx < state.pages.length; idx++) {
             const p = state.pages[idx];
@@ -1430,10 +1432,12 @@
             pdfCanvas.height = canvasH;
             card.appendChild(pdfCanvas);
 
+            // Keep ink overlay at safe 1x CSS size (cuts GPU memory usage in half per page)
+            const inkScale = Math.min(1, 1600 / Math.max(width, height, 1));
             const inkCanvas = document.createElement('canvas');
             inkCanvas.className = 'ink-canvas' + (state.tool === 'draw' ? ' interactive' : '');
-            inkCanvas.width = canvasW;
-            inkCanvas.height = canvasH;
+            inkCanvas.width = Math.max(1, Math.round(width * inkScale));
+            inkCanvas.height = Math.max(1, Math.round(height * inkScale));
             inkCanvas.dataset.pageId = p.id;
             card.appendChild(inkCanvas);
 
@@ -1444,15 +1448,34 @@
             annoLayer.dataset.pageId = p.id;
             card.appendChild(annoLayer);
 
-            // Render PDF page content completely off-DOM before swapping so screen never flashes blank
-            const ctx = pdfCanvas.getContext('2d');
+            // Use opaque white backing store (alpha: false) so page can never turn black/transparent
+            const ctx = pdfCanvas.getContext('2d', { alpha: false }) || pdfCanvas.getContext('2d');
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
 
             if (p.srcPageIndex && state.pdfDoc) {
-              const pdfPage = await state.pdfDoc.getPage(p.srcPageIndex);
-              const vp = pdfPage.getViewport({ scale: scale * effDpr, rotation: p.rotation });
-              await pdfPage.render({ canvasContext: ctx, viewport: vp, intent: 'display' }).promise;
+              try {
+                const pdfPage = await state.pdfDoc.getPage(p.srcPageIndex);
+                const vp = pdfPage.getViewport({ scale: scale * effDpr, rotation: p.rotation });
+                await pdfPage.render({
+                  canvasContext: ctx,
+                  viewport: vp,
+                  intent: 'display',
+                  background: '#ffffff',
+                }).promise;
+              } catch (pageErr) {
+                console.warn(`Retrying page ${p.srcPageIndex} at lower scale:`, pageErr);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+                const pdfPage = await state.pdfDoc.getPage(p.srcPageIndex);
+                const vp = pdfPage.getViewport({ scale: scale * 0.75, rotation: p.rotation });
+                pdfCanvas.width = Math.max(1, Math.round(vp.width));
+                pdfCanvas.height = Math.max(1, Math.round(vp.height));
+                const rCtx = pdfCanvas.getContext('2d', { alpha: false }) || pdfCanvas.getContext('2d');
+                rCtx.fillStyle = '#ffffff';
+                rCtx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+                await pdfPage.render({ canvasContext: rCtx, viewport: vp, background: '#ffffff' }).promise;
+              }
             } else if (p.fallbackType) {
               drawFallbackSamplePage(ctx, pdfCanvas.width, pdfCanvas.height, p.fallbackType, p.rotation);
             }
@@ -1464,8 +1487,11 @@
             frag.appendChild(card);
           }
 
+          // Free old GPU canvas backing stores before releasing DOM nodes
+          const oldCanvases = Array.from(pagesStack.querySelectorAll('canvas'));
           // Atomic DOM swap: replaces old frame with fully-rendered new frame in one paint
           pagesStack.replaceChildren(frag);
+          oldCanvases.forEach((c) => { c.width = 0; c.height = 0; });
           lastLayoutSignature = nextSig;
 
           updateZoomLabel();
@@ -1485,7 +1511,7 @@
       }
 
       function drawPageStrokes(canvas, pageObj) {
-        const ctx = canvas.getContext('2d', { desynchronized: true }) || canvas.getContext('2d');
+        const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         for (const s of pageObj.strokes) {
           if (!s.points || s.points.length < 2) continue;
